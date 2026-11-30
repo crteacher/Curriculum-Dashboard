@@ -3070,6 +3070,7 @@
         const desc = type === 'midpoint' ? 'center' : type + ' edge';
         return {
           svg,
+          q: 'Is this a left, right, or midpoint Riemann sum? Type left, right, or midpoint.',
           answer: [type],
           hint: `Look at where the height of each rectangle is measured within its subinterval — the left edge, right edge, or center?`,
           step: `\\text{Heights sampled at the ${desc} of each subinterval}\\Rightarrow\\text{${type} Riemann sum.}`
@@ -3118,6 +3119,7 @@
         const relation = isLeft ? 'fall below' : 'extend above';
         return {
           svg,
+          q: 'The rectangles show a Riemann sum for the increasing function f. Is it an overestimate or an underestimate of the area under the curve? Type overestimate or underestimate.',
           answer: [ans],
           hint: `f is increasing. Do ${type} rectangle tops sit above the curve or below it on each subinterval?`,
           step: `\\text{f increasing + ${type} sum}\\Rightarrow\\text{rectangles ${relation} the curve}\\Rightarrow\\text{${ans}.}`

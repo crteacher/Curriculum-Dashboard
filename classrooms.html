@@ -182,6 +182,35 @@ function rk(tex, el, display) {
   catch(e) { el.textContent = tex; }
 }
 
+// Many generators give only math ("\lim_{x\to1}(4x+4)", "\sin(\pi/6)=", "x+2=4") with no instruction.
+// If a latex problem has no instruction of its own, supply a one-line prompt so it is a complete question.
+function autoPrompt(p) {
+  if (!p || p.q || !p.latex || p.svg || p.html || p.text) return '';
+  const raw = String(p.latex).trim();
+  const chunks = (raw.match(/\\text\{[^}]*\}/g) || []).map(s => s.slice(6, -1));
+  const hasInstr = chunks.some(c => /^\s*(is|are|does|do|can|which|what|how|find|evaluate|solve|simplify|compute|determine|write|state|identify|convert|classify|describe|expand|factor|for)\b/i.test(c)
+                                   || /\b(find|evaluate|solve|simplify|compute|determine|identify|convert|classify|describe|expand|factor|which|what)\b/i.test(c)
+                                   || /\?/.test(c));
+  // a real question mark (not the blank in "f(2)=?" or "x=\,?")
+  const realQ = /\?/.test(raw.replace(/(=|\\,)\s*\?/g, '='));
+  if (hasInstr || realQ) return '';
+  if (/substitution/.test(raw))                  return 'Find the substitution:';
+  if (/^\\lim(?![a-zA-Z])/.test(raw))            return 'Evaluate the limit:';
+  if (/^\\(d|dd)?frac\{d\}\{dx\}/.test(raw))     return 'Find the derivative:';
+  if (/^\\int(?![a-zA-Z])/.test(raw))            return /\\infty/.test(raw) ? 'Evaluate the improper integral (or say it diverges):' : 'Evaluate the integral:';
+  if (/^\\sum(?![a-zA-Z])/.test(raw))            return /\\infty/.test(raw) ? 'Find the sum of the series:' : 'Evaluate the sum:';
+  if (/(\\to|\\rightarrow|<|>|\\leq|\\geq|\\le|\\ge)\s*$/.test(raw)) return 'Complete the statement:';
+  if (/^\\text\{/.test(raw) && !/(=|:)\s*(\?|\\;|\\,|\\ |\\quad)*\s*$/.test(raw)) return 'Find:';
+  if (/\\text\{\s*for\s*\}|\\text\{[^}]*\bfor\b[^}]*\}/.test(raw)) return 'Find:';
+  if (/^\\text\{(Coefficient|Radius|Conjugate|Positive coterminal|Linear model|Polar point|Cartesian point)/.test(raw)) return 'Find the value:';
+  if (/^\\begin\{array\}/.test(raw) && !/=\s*\??\s*$/.test(raw)) return 'Find:';
+  const blank = /(=|:)\s*(\?|\\;|\\,|\\ |\\quad|\\underline\{\\quad\})*\s*$/.test(raw) || /=\s*\?\s*$/.test(raw) || /\\square/.test(raw);
+  if (blank) return /\\quad|,\s*\\;|\\;\s*[a-zA-Z]|\\text/.test(raw) ? 'Find the value:' : 'Evaluate:';
+  if (/[<>]|\\leq|\\geq|\\le\b|\\ge\b/.test(raw) && /x/.test(raw)) return 'Solve the inequality:';
+  if (/=/.test(raw))                             return 'Solve:';
+  return 'Evaluate:';
+}
+
 // ── Date-seeded section picker ────────────────────────────────────────────────
 function dailySeed() {
   const d = new Date().toISOString().slice(0,10);
@@ -289,8 +318,27 @@ function renderProblems(courseId) {
       const texEl = document.createElement('div');
       rk(p.latex, texEl, false);
       qDiv.appendChild(texEl);
-    } else if (p.svg)   { qDiv.innerHTML = p.svg; }
-    else if (p.latex)   { rk(p.latex, qDiv, true); }
+    } else if (p.svg)   {
+      qDiv.innerHTML = p.svg;
+      if (p.q) { // graph problems that carry their question as plain text (PC 1.3, PC 2.2, ...)
+        const qEl = document.createElement('div');
+        qEl.style.cssText = 'margin-top:.6rem;font-weight:600';
+        qEl.textContent = p.q;
+        qDiv.appendChild(qEl);
+      }
+    }
+    else if (p.latex)   {
+      const ap = autoPrompt(p);
+      if (ap) {
+        const apEl = document.createElement('div');
+        apEl.style.cssText = 'font-weight:600;margin-bottom:.2rem';
+        apEl.textContent = ap;
+        qDiv.appendChild(apEl);
+      }
+      const mEl = document.createElement('div');
+      rk(p.latex, mEl, true);
+      qDiv.appendChild(mEl);
+    }
     else if (p.html)    { qDiv.innerHTML = p.html; }
     else if (p.text)    { qDiv.textContent = p.text; }
     else                { qDiv.textContent = '[Question unavailable — try New Numbers]'; }
