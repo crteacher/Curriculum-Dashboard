@@ -47,7 +47,7 @@
     /* Two-column problem layout */
     .problems-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 1.5rem;
       max-width: 980px;
       margin: 0 auto;
@@ -601,6 +601,62 @@ GEN['CA_4_3'] = function() {
       kD(`x^2 ${b >= 0 ? '+' : ''} ${b}x + ${c}`) +
       kD(`= \\left(x ${h <= 0 ? '+' + (-h) : '- ' + h}\\right)^2 + ${k}`) +
       `Vertex: ${kI(`(${h},\\ ${k})`)}`,
+  };
+};
+
+// --- Standing Do Now topics (set via "_default" in donow-overrides.json): FOIL, factoring, vertex form ---
+const DN_TOPIC = {
+  DN_FOIL:   { id: 'DN_FOIL',   section: '4.0',  title: 'FOIL — Multiplying Binomials' },
+  DN_FACTOR: { id: 'DN_FACTOR', section: '4.1',  title: 'Factoring Trinomials' },
+  DN_VERTEX: { id: 'DN_VERTEX', section: '4.3',  title: 'Graphing in Vertex Form' },
+};
+function dnLin(p, q) { return `${p === 1 ? '' : p}x ${q >= 0 ? '+' : '-'} ${Math.abs(q)}`; }
+GEN['DN_FOIL'] = function() {
+  const p = pick([1, 1, 2, 3]), r = pick([1, 2, 3]);
+  const nz = () => pick([-7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7]);
+  const q = nz(), s = nz();
+  const a = p * r, b = p * s + q * r, c = q * s;
+  return {
+    html: `Multiply (FOIL): ${kD(`(${dnLin(p, q)})(${dnLin(r, s)}) = ${a === 1 ? '' : a}x^2 + bx + c`)} Enter ${kI('b')} and ${kI('c')}:`,
+    type: 'numeric2',
+    answers: [b, c],
+    labels: ['b  (coefficient of x)', 'c  (constant)'],
+    solutionHtml:
+      kD(`(${dnLin(p, q)})(${dnLin(r, s)}) = ${a}x^2 + (${p * s})x + (${q * r})x + (${c})`) +
+      kD(`= ${quadTex(a, b, c)}`)
+  };
+};
+GEN['DN_FACTOR'] = function() {
+  const r1 = ri(-8, 8);
+  let r2 = ri(-8, 8);
+  if (r2 === r1) r2 = r1 + pick([-3, -2, -1, 1, 2, 3]);
+  const b = r1 + r2, c = r1 * r2;
+  const f = (r) => r >= 0 ? `+ ${r}` : `- ${Math.abs(r)}`;
+  return {
+    html: `Factor: ${kD(quadTex(1, b, c) + ' = (x + p)(x + q)')} Enter ${kI('p')} and ${kI('q')}:`,
+    type: 'numeric2',
+    answers: [Math.min(r1, r2), Math.max(r1, r2)],
+    labels: ['smaller value', 'larger value'],
+    solutionHtml:
+      `Find two numbers with product ${kI(String(c))} and sum ${kI(String(b))}:` +
+      kD(`${quadTex(1, b, c)} = (x ${f(r1)})(x ${f(r2)})`)
+  };
+};
+GEN['DN_VERTEX'] = function() {
+  const a = pick([-3, -2, -1, 1, 2, 3]);
+  const h = ri(-6, 6), k = ri(-8, 8);
+  const lead = a === 1 ? '' : a === -1 ? '-' : String(a);
+  const inside = h === 0 ? 'x' : `(x ${h > 0 ? '-' : '+'} ${Math.abs(h)})`;
+  const sq = h === 0 ? `${lead}x^2` : `${lead}${inside}^2`;
+  const eq = `f(x) = ${sq} ${k >= 0 ? '+' : '-'} ${Math.abs(k)}`;
+  return {
+    html: `The graph of ${kI(eq)} is a parabola. Enter the vertex ${kI('(h, k)')}:`,
+    type: 'numeric2',
+    answers: [h, k],
+    labels: ['h  (x-coordinate)', 'k  (y-coordinate)'],
+    solutionHtml:
+      `Vertex form ${kI('a(x - h)^2 + k')} puts the vertex at ${kI('(h, k)')}. Watch the sign of ${kI('h')}.` +
+      kD(`\\text{Vertex: }(${h},\\ ${k}),\\ \\text{opens ${a > 0 ? 'up' : 'down'}}`)
   };
 };
 
@@ -1315,10 +1371,10 @@ async function init() {
 
   let overrides = {};
   try { overrides = await fetch(BASE + 'donow-overrides.json?_=' + Date.now()).then(r => r.json()); } catch(e) {}
-  const todayEntry = overrides[today];
+  const todayEntry = overrides[today] || overrides._default;
   const overrideIds = todayEntry && Array.isArray(todayEntry.ca) ? todayEntry.ca : null;
 
-  if (doneSections.length === 0) {
+  if (doneSections.length === 0 && !(overrideIds && overrideIds.some(id => DN_TOPIC[id]))) {
     document.getElementById('mainArea').innerHTML = `
       <div class="empty-state">
         <div class="icon">📚</div>
@@ -1337,7 +1393,7 @@ async function init() {
     secs = [lockedSection, lockedSection];
     document.getElementById('subtitle').textContent = `Review: §${lockedSection.section} — ${lockedSection.title}`;
   } else if (overrideIds && overrideIds.length > 0) {
-    secs = overrideIds.map(id => secMap[id]).filter(Boolean).slice(0, 2);
+    secs = overrideIds.map(id => secMap[id] || DN_TOPIC[id]).filter(Boolean).slice(0, 3);
     if (secs.length === 1) secs = [secs[0], secs[0]];
   } else {
     // Pick 2 sections — stable per (date × sectionID), recency-biased.
